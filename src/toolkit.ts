@@ -18,14 +18,18 @@ export interface LiveToolOptions {
 
 export function registerLiveTool(ctx: Context, options: LiveToolOptions): void {
   ctx.effect(() => {
-    let current: string | undefined
+    // `null` — инструмент выключен в настройках и агенту не зарегистрирован вовсе.
+    let current: string | null | undefined
     let unregister: (() => void) | undefined
     const sync = () => {
-      const next = options.signature()
+      const next = options.enabled() ? options.signature() : null
       if (next === current) return
       unregister?.()
+      unregister = undefined
       current = next
-      unregister = ctx.tools.register(options.build(), { when: () => options.enabled() })
+      // Выключенный инструмент снимается с регистрации, а не скрывается условием: условную регистрацию
+      // harness в новых версиях убрал, а так поведение одинаково во всех.
+      if (next !== null) unregister = ctx.tools.register(options.build())
     }
     sync()
     const stop = options.watch(sync)
