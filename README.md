@@ -11,7 +11,7 @@
 
 <p align="center">
   <a href="https://www.npmjs.com/package/@router-ai/dsh-plugin-routerai"><img src="https://img.shields.io/npm/v/@router-ai/dsh-plugin-routerai?label=npm&color=2d67f6" alt="Версия в npm"></a>
-  <img src="https://img.shields.io/badge/DeepSeek%20Harness-0.2.x-1b2333" alt="DeepSeek Harness 0.2.x">
+  <img src="https://img.shields.io/badge/DeepSeek%20Harness-0.2%20%7C%200.3-1b2333" alt="DeepSeek Harness 0.2 и 0.3">
   <img src="https://img.shields.io/badge/license-MIT-lightgrey" alt="Лицензия MIT">
 </p>
 
@@ -267,7 +267,7 @@ ssh -L 3080:127.0.0.1:3080 -L 45731:127.0.0.1:45731 сервер
 
 ## Совместимость
 
-DeepSeek Harness 0.2.x. Harness пока выходит в предварительных версиях, поэтому совместимость с каждой
+DeepSeek Harness 0.2.x и 0.3.x. Harness пока выходит в предварительных версиях, поэтому совместимость с каждой
 новой сборкой проверяется автоматически раз в сутки.
 
 ## Разработка

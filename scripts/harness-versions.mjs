@@ -31,6 +31,12 @@ const tags = JSON.parse(execFileSync('npm', ['view', PROBE, 'dist-tags', '--json
 const newest = Object.values(tags).sort(compare).at(-1)
 const harnessPackages = Object.keys(devDependencies).filter(name => name.startsWith('@deepseek-ai/dsh-'))
 
+// Вместе с harness меняется и версия pi-ai, на которой он собран: ставим ту же, иначе типы двух копий
+// библиотеки не сходятся и проверка падает без настоящей несовместимости.
+const PI_AI = '@earendil-works/pi-ai'
+const needs = JSON.parse(execFileSync('npm', ['view', `${PROBE}@${newest}`, 'dependencies', '--json'], { encoding: 'utf8' }))
+const companions = needs[PI_AI] === undefined ? [] : [`${PI_AI}@${needs[PI_AI]}`]
+
 console.log(`pinned=${devDependencies[PROBE]}`)
 console.log(`newest=${newest}`)
-console.log(`install=${harnessPackages.map(name => `${name}@${newest}`).join(' ')}`)
+console.log(`install=${[...harnessPackages.map(name => `${name}@${newest}`), ...companions].join(' ')}`)
