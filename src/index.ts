@@ -34,11 +34,11 @@ import z from '@deepseek-ai/schemastery'
 import { tidyApiKey } from './account.ts'
 import { RouterAiAdapter } from './adapter.ts'
 import { Bridge } from './bridge.ts'
-import { isChatModel, ModelCatalog } from './catalog.ts'
+import { drawsInChat, isChatModel, ModelCatalog } from './catalog.ts'
 import { CostBook } from './costs.ts'
 import { registerDrawTool } from './draw.ts'
 import { registerFilmTool } from './film.ts'
-import { API_BASE, KEYS_PAGE, ROUTE } from './links.ts'
+import { API_BASE, drawingModelAdvice, KEYS_PAGE, ROUTE } from './links.ts'
 import { pricePair, windowLabel } from './money.ts'
 import { PreferenceStore } from './preferences.ts'
 import { buildRoute, describeModel, describeUnknownModel, isolatedAuth } from './provider.ts'
@@ -133,7 +133,7 @@ export function apply(ctx: Context, config: Config): void {
     const models = []
     for (const slug of wanted) {
       const card = catalog.find(slug)
-      if (card !== undefined && isChatModel(card)) {
+      if (card !== undefined && (isChatModel(card) || drawsInChat(card))) {
         models.push(describeModel(card, apiBase))
       } else if (catalog.size === 0) {
         models.push(describeUnknownModel(slug, apiBase))
@@ -142,8 +142,19 @@ export function apply(ctx: Context, config: Config): void {
         ctx.logger.warn(`[routerai] ${slug}: в каталоге RouterAI нет такой чат-модели — в пикер она не попадёт`)
       }
     }
+    // Рисующие модели известны маршруту, но в пикере не показываются и не вызываются: если такая модель
+    // осталась основной со старых настроек, пользователь получит объяснение, а не пустые платные ответы.
+    for (const card of catalog.all()) {
+      if (drawsInChat(card) && !wanted.has(card.slug)) models.push(describeModel(card, apiBase))
+    }
     route = new Map([[ROUTE, buildRoute(models, apiBase, credential)]])
     return route
+  }
+
+  /** Отказ для модели, которая в чате рисует, а не отвечает текстом. */
+  const blockedReason = (slug: string): string | undefined => {
+    const card = catalog.find(slug)
+    return card !== undefined && drawsInChat(card) ? drawingModelAdvice(card.title) : undefined
   }
 
   // ---- ключ ------------------------------------------------------------------------------
@@ -212,7 +223,8 @@ export function apply(ctx: Context, config: Config): void {
       const price = pricePair(card.price)
       return [price && `${price} за 1М токенов`, card.window && `контекст ${windowLabel(card.window)}`].filter(Boolean).join(' · ')
     },
-    offered: slug => preferences.pickerModels().includes(slug),
+    offered: slug => preferences.pickerModels().includes(slug) && blockedReason(slug) === undefined,
+    blocked: blockedReason,
     spent: (call, tokens) => {
       bridge.noteSuccess()
       if (call.sessionId !== undefined) costs.addCall(String(call.sessionId), call.model, catalog.find(call.model), tokens)

@@ -37,6 +37,9 @@ const russian = {
   offline: 'Нет связи с RouterAI — данные аккаунта недоступны.',
 
   pickerTitle: 'Модели в пикере',
+  misplacedNote: 'Модель «{model}» создаёт картинки и в чате не отвечает текстом, поэтому в пикер она не попадает. Выберите её моделью для картинок — и попросите агента нарисовать.',
+  misplacedUse: 'Сделать моделью для картинок',
+  misplacedDrop: 'Убрать из списка',
   pickerHint: 'Порядок здесь — порядок в пикере. Цены указаны в рублях за миллион токенов: вход / выход.',
   pickerEmpty: 'Ничего не выбрано. Отметьте модели в каталоге ниже.',
   pickerUnknown: 'в каталоге не найдена',
@@ -173,6 +176,9 @@ const english: Record<TextKey, string> = {
   offline: 'RouterAI is unreachable — account data is unavailable.',
 
   pickerTitle: 'Models in the picker',
+  misplacedNote: 'The model “{model}” produces images and does not answer with text in a chat, so it is left out of the picker. Make it the image model and ask the agent to draw.',
+  misplacedUse: 'Use as the image model',
+  misplacedDrop: 'Remove from the list',
   pickerHint: 'The order here is the order in the picker. Prices are rubles per million tokens: input / output.',
   pickerEmpty: 'Nothing selected. Tick models in the catalog below.',
   pickerUnknown: 'not found in the catalog',

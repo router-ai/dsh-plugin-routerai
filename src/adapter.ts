@@ -13,6 +13,8 @@ export interface RouteObserver {
   caption(model: string): string
   /** Показывать ли модель в пикере (служебная модель есть в маршруте, но выбирать её не предлагаем). */
   offered(model: string): boolean
+  /** Почему модель нельзя вызывать из чата; undefined — можно. Запрос к такой модели не отправляется. */
+  blocked(model: string): string | undefined
   /** Завершился вызов модели: сколько токенов он занял. */
   spent(call: GenerateOptions, tokens: CallTokens): void
   /** RouterAI отказал из-за денег. */
@@ -35,11 +37,21 @@ export class RouterAiAdapter extends PiAiAdapter {
   }
 
   override stream(options: GenerateOptions): AsyncIterable<StreamChunk> {
+    const refusal = this.observer.blocked(options.model)
+    if (refusal !== undefined) return this.refuse(refusal)
     return this.watch(options, super.stream(options))
+  }
+
+  /** Отказ до обращения к RouterAI: денег не тратит, и повторять такой вызов бессмысленно. */
+  // eslint-disable-next-line require-yield
+  private async* refuse(reason: string): AsyncGenerator<StreamChunk> {
+    throw new LlmError(reason, 'MODEL_UNSUPPORTED')
   }
 
   /** Агент «замораживает» вызов на шаг через prepareCall — наблюдать нужно и этот путь. */
   override async prepareCall(provider: string, model: string, signal?: AbortSignal): Promise<PreparedAdapterCall> {
+    const refusal = this.observer.blocked(model)
+    if (refusal !== undefined) throw new LlmError(refusal, 'MODEL_UNSUPPORTED')
     const call = await super.prepareCall(provider, model, signal)
     return { ...call, stream: options => this.watch(options, call.stream(options)) }
   }

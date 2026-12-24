@@ -3,7 +3,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import type { CommandResult } from '@deepseek-ai/dsh-commands'
 import { loadAccount, looksLikeApiKey } from './account.ts'
 import type { AccountView } from './account.ts'
-import { isChatModel } from './catalog.ts'
+import { drawsInChat, isChatModel } from './catalog.ts'
 import type { ModelCard, ModelCatalog } from './catalog.ts'
 import { BILLING_PAGE, KEYS_PAGE } from './links.ts'
 import { pricePair, rub, windowLabel } from './money.ts'
@@ -125,7 +125,8 @@ export function registerSlashCommand(ctx: Context, deps: SlashDeps): void {
         await deps.catalog.sync()
         const lines = deps.pickerModels().map((slug) => {
           const card = deps.catalog.find(slug)
-          return card === undefined ? `${slug} · в каталоге не найдена` : modelLine(card)
+          if (card === undefined) return `${slug} · в каталоге не найдена`
+          return drawsInChat(card) ? `${card.slug} · создаёт картинки, для чата не подходит — выберите её в настройках как модель для картинок` : modelLine(card)
         })
         return good(`${lines.join('\n')}\n\nСписок меняется в Настройках → RouterAI.`)
       }

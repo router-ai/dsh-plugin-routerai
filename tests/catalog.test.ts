@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isChatModel, isImageModel, isSpeechModel, isVideoModel, isVoiceModel, ModelCatalog, readModelCard } from '../src/catalog.ts'
+import { drawsInChat, isChatModel, isImageModel, isSpeechModel, isVideoModel, isVoiceModel, ModelCatalog, readModelCard } from '../src/catalog.ts'
 import { pricePair, rub, windowLabel } from '../src/money.ts'
 import { sampleCards, scratchDir } from './helpers.ts'
 
@@ -26,7 +26,7 @@ describe('разбор каталога RouterAI', () => {
     expect(isChatModel(painter)).toBe(false)
     expect(painter.perImage).toBeCloseTo(2.1359416, 5)
 
-    // Модель, которая и отвечает текстом, и рисует: годится и в пикер, и для картинок.
+    // Модель, которая значится и текстовой, и рисующей: в пикер не идёт, только в модели для картинок.
     expect(card('google/gemini-3.1-flash-image').makes).toEqual(['text', 'image'])
     expect(card('google/gemini-3.1-flash-image').perImage).toBeUndefined()
 
@@ -49,6 +49,20 @@ describe('разбор каталога RouterAI', () => {
     const listener = card('openai/whisper-large-v3-turbo')
     expect(isSpeechModel(listener)).toBe(true)
     expect(listener.perSecond).toBeCloseTo(0.0003556342764, 9)
+  })
+
+  it('модель, которая в чате рисует, не считается чат-моделью, но остаётся моделью для картинок', () => {
+    const painter = card('google/gemini-3.1-flash-image')
+    expect(painter.makes).toEqual(expect.arrayContaining(['text', 'image']))
+    expect(drawsInChat(painter)).toBe(true)
+    expect(isChatModel(painter)).toBe(false)
+    expect(isImageModel(painter)).toBe(true)
+    // Обычная текстовая модель и «чистый» художник под это правило не попадают.
+    expect(drawsInChat(card('anthropic/claude-sonnet-5.5'))).toBe(false)
+    expect(isChatModel(card('anthropic/claude-sonnet-5.5'))).toBe(true)
+    expect(drawsInChat(card('bytedance-seed/seedream-5-5'))).toBe(false)
+    // Текст со звуком — по-прежнему чат-модель.
+    expect(isChatModel(card('google/lyria-3-clip-preview'))).toBe(true)
   })
 
   it('разделяет производителя и название, отмечает возможности', () => {

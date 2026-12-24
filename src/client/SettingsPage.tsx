@@ -16,6 +16,10 @@ interface Shared {
   remote: Remote
 }
 
+/** Чат-модель: отвечает текстом. Модели, которые в чате рисуют, выбираются в «Дополнительно», а не в пикер. */
+const chatOnly = (entry: CatalogEntry): boolean =>
+  entry.makes.includes('text') && !entry.makes.includes('image') && !entry.makes.includes('video')
+
 function Panel({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
   return (
     <section className="rai-panel">
@@ -125,7 +129,7 @@ function Picker({ t, remote, overview, catalog }: Shared & { overview: Overview;
   useEffect(() => { setDraft(saved) }, [savedKey]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // В пикер идут только чат-модели; модели для картинок и речи выбираются в «Дополнительно».
-  const chat = useMemo(() => (catalog ?? []).filter(entry => entry.makes.includes('text')), [catalog])
+  const chat = useMemo(() => (catalog ?? []).filter(chatOnly), [catalog])
   const bySlug = useMemo(() => new Map(chat.map(entry => [entry.slug, entry])), [chat])
   const makers = useMemo(() => [...new Set(chat.map(entry => entry.maker))].sort((a, b) => a.localeCompare(b)), [chat])
   const matches = useMemo(() => {
@@ -148,6 +152,17 @@ function Picker({ t, remote, overview, catalog }: Shared & { overview: Overview;
 
   return (
     <Panel title={t('pickerTitle')} hint={t('pickerHint')}>
+      {overview.misplaced.map(item => (
+        <div className="rai-steps" data-routerai="misplaced-model" key={item.slug}>
+          <p className="rai-caution">{t('misplacedNote', { model: item.title })}</p>
+          <div className="rai-line">
+            {item.paints
+              ? <Button variant="outline" disabled={action.busy} onClick={() => { action.run(() => remote.savePreferences({ models: overview.picker.models, imageModel: item.slug })) }}>{t('misplacedUse')}</Button>
+              : null}
+            <Button variant="ghost" disabled={action.busy} onClick={() => { action.run(() => remote.savePreferences({ models: overview.picker.models })) }}>{t('misplacedDrop')}</Button>
+          </div>
+        </div>
+      ))}
       {draft.length === 0
         ? <p className="rai-note">{t('pickerEmpty')}</p>
         : (
@@ -268,7 +283,7 @@ function Extras({ t, remote, overview, catalog }: Shared & { overview: Overview;
   const [threshold, setThreshold] = useState(String(overview.lowBalance))
   const action = useAction()
   const cheapestFirst = useMemo(() => (catalog ?? [])
-    .filter(entry => entry.makes.includes('text') && entry.tools && entry.price !== undefined && !entry.alias)
+    .filter(entry => chatOnly(entry) && entry.tools && entry.price !== undefined && !entry.alias)
     .sort((a, b) => (a.price?.input ?? 0) - (b.price?.input ?? 0)), [catalog])
   const current = overview.utilityModel
   const painters = useMemo(() => (catalog ?? []).filter(entry => entry.makes.includes('image'))

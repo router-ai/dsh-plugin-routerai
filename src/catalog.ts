@@ -80,7 +80,14 @@ export type Output = 'text' | 'image' | 'transcription' | 'video' | 'speech'
 
 const OUTPUTS: readonly Output[] = ['text', 'image', 'transcription', 'video', 'speech']
 
-export const isChatModel = (card: ModelCard): boolean => card.makes.includes('text')
+/**
+ * Модель значится в каталоге и текстовой, и рисующей: в чате она отвечает картинкой (или видео), а не текстом.
+ * Чат harness такой ответ не показывает и считает пустым, поэтому основной моделью она работать не может —
+ * её место в настройках «Модель для картинок».
+ */
+export const drawsInChat = (card: Pick<ModelCard, 'makes'>): boolean =>
+  card.makes.includes('text') && (card.makes.includes('image') || card.makes.includes('video'))
+export const isChatModel = (card: ModelCard): boolean => card.makes.includes('text') && !drawsInChat(card)
 export const isImageModel = (card: ModelCard): boolean => card.makes.includes('image')
 export const isSpeechModel = (card: ModelCard): boolean => card.makes.includes('transcription')
 export const isVideoModel = (card: ModelCard): boolean => card.makes.includes('video')

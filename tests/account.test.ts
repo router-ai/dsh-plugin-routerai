@@ -297,7 +297,7 @@ describe('мост для интерфейса', () => {
     expect(status).toBe(200)
     expect(body).toEqual({
       connected: false, keyMask: null, signIn: { stage: 'idle' }, account: null,
-      picker: { models: ['anthropic/claude-sonnet-5.5'], custom: false },
+      picker: { models: ['anthropic/claude-sonnet-5.5'], custom: false }, misplaced: [],
       utilityModel: 'deepseek/deepseek-v4.1-flash', lowBalance: 100,
       imageModel: 'bytedance-seed/seedream-5-5', speechModel: 'openai/whisper-large-v3-turbo',
       videoModel: null, videoBudget: 100, imageChoices: [], videoChoices: [], voiceModel: 'x-ai/grok-voice-tts-1.0', voice: 'eve', problem: null,
@@ -378,6 +378,20 @@ describe('мост для интерфейса', () => {
     expect(key()).toBe('sk-issued-by-consent-page-0001')
     expect((await send('overview')).body.signIn.stage).toBe('idle')
     expect((await send('sign-in/code', { value: 'valid-code' })).body.error).toContain('Вход не начат')
+  })
+
+  it('рисующая модель в списке пикера: в пикер не попадает, интерфейс получает её отдельно', async () => {
+    const { send, catalog } = await setUp()
+    await catalog.sync()
+    await send('preferences', { models: ['anthropic/claude-sonnet-5.5', 'google/gemini-3.1-flash-image'] })
+    const overview = (await send('overview')).body
+    expect(overview.picker.models).toEqual(['anthropic/claude-sonnet-5.5'])
+    expect(overview.misplaced).toEqual([{ slug: 'google/gemini-3.1-flash-image', title: expect.any(String), paints: true }])
+    // Кнопка «Сделать моделью для картинок»: модель уходит из списка и становится художником.
+    await send('preferences', { models: overview.picker.models, imageModel: 'google/gemini-3.1-flash-image' })
+    const after = (await send('overview')).body
+    expect(after.misplaced).toEqual([])
+    expect(after.imageModel).toBe('google/gemini-3.1-flash-image')
   })
 
   it('приёмник не виден из браузера: интерфейс переводит начатый вход на код', async () => {

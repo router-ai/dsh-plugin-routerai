@@ -2,6 +2,7 @@
 // /api/routerai/. Harness сам проверяет, что запрос пришёл от владельца, — сюда доходят только свои.
 import { loadAccount, looksLikeApiKey, maskApiKey } from './account.ts'
 import type { AccountView } from './account.ts'
+import { drawsInChat } from './catalog.ts'
 import type { ModelCard, ModelCatalog } from './catalog.ts'
 import { cachedShare } from './costs.ts'
 import type { CostBook, SessionCost } from './costs.ts'
@@ -23,6 +24,8 @@ export interface Overview {
   signIn: { stage: 'idle' } | WaitingSignIn | { stage: 'failed'; reason: string }
   account: AccountView | null
   picker: { models: string[]; custom: boolean }
+  /** Модели из списка пикера, которые в чате рисуют, а не отвечают текстом: в пикер не попадают. */
+  misplaced: { slug: string; title: string; paints: boolean }[]
   utilityModel: string | null
   lowBalance: number
   imageModel: string | null
@@ -105,12 +108,18 @@ export class Bridge {
   async overview(fresh: boolean): Promise<Overview> {
     const key = await this.deps.readKey()
     const preferences = this.deps.preferences
+    const picked = [...preferences.pickerModels()]
+    const misplaced = picked.flatMap((slug) => {
+      const card = this.deps.catalog.find(slug)
+      return card !== undefined && drawsInChat(card) ? [{ slug, title: card.title, paints: card.makes.includes('image') }] : []
+    })
     return {
       connected: key !== undefined,
       keyMask: key === undefined ? null : maskApiKey(key),
       signIn: this.signIn,
       account: key === undefined ? null : await this.account(key, fresh),
-      picker: { models: [...preferences.pickerModels()], custom: preferences.customized },
+      picker: { models: picked.filter(slug => !misplaced.some(item => item.slug === slug)), custom: preferences.customized },
+      misplaced,
       utilityModel: preferences.current.utilityModel,
       lowBalance: preferences.current.lowBalance,
       imageModel: preferences.current.imageModel,

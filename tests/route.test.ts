@@ -6,8 +6,9 @@ import { RouterAiAdapter } from '../src/adapter.ts'
 import type { RouteObserver } from '../src/adapter.ts'
 import type { CallTokens } from '../src/costs.ts'
 import type { MoneyProblem } from '../src/failures.ts'
-import { isChatModel } from '../src/catalog.ts'
+import { drawsInChat, isChatModel } from '../src/catalog.ts'
 import { describeProblem, recognize } from '../src/failures.ts'
+import { drawingModelAdvice } from '../src/links.ts'
 import { buildRoute, describeModel, describeUnknownModel, isolatedAuth } from '../src/provider.ts'
 import { sampleCards, sendJson, stubServer } from './helpers.ts'
 
@@ -25,13 +26,19 @@ async function setUp(reply: 'stream' | { status: number; message: string }) {
     response.end('data: [DONE]\n\n')
   })
   const apiBase = `${stub.origin}/api/v1`
-  const models = sampleCards().filter(isChatModel).map(card => describeModel(card, apiBase))
+  // Как в плагине: рисующие модели маршруту известны, но вызывать их из чата нельзя.
+  const models = sampleCards().filter(card => isChatModel(card) || drawsInChat(card)).map(card => describeModel(card, apiBase))
   const route = new Map([['routerai', buildRoute(models, apiBase, credentialRef('ROUTERAI_API_KEY'))]])
   const spent: { model: string; tokens: CallTokens }[] = []
   const refused: MoneyProblem[] = []
+  const blockedReason = (model: string) => {
+    const card = sampleCards().find(item => item.slug === model)
+    return card !== undefined && drawsInChat(card) ? drawingModelAdvice(card.title) : undefined
+  }
   const observer: RouteObserver = {
     caption: model => `подпись ${model}`,
-    offered: model => model !== 'deepseek/deepseek-v4.1-flash',
+    offered: model => model !== 'deepseek/deepseek-v4.1-flash' && blockedReason(model) === undefined,
+    blocked: blockedReason,
     spent: (call, tokens) => { spent.push({ model: call.model, tokens }) },
     refused: (problem) => { refused.push(problem) },
   }
@@ -89,6 +96,16 @@ describe('маршрут routerai', () => {
     expect(listed.find(model => model.id === 'openai/gpt-6.1-sol')?.description).toBe('подпись openai/gpt-6.1-sol')
     // Скрытая из пикера модель остаётся доступной маршруту — на ней работают служебные запросы.
     await expect(adapter.resolveModel('routerai', 'deepseek/deepseek-v4.1-flash')).resolves.toBeDefined()
+  })
+
+  it('рисующая модель: в пикере её нет, а вызов из чата отклоняется до запроса к RouterAI', async () => {
+    const { adapter, stub } = await setUp('stream')
+    const slug = 'google/gemini-3.1-flash-image'
+    expect((await adapter.listModels('routerai')).map(model => model.id)).not.toContain(slug)
+    const advice = 'создаёт картинки и в чате не отвечает текстом'
+    await expect(collect(adapter.stream(call(slug)))).rejects.toMatchObject({ code: 'MODEL_UNSUPPORTED', message: expect.stringContaining(advice) })
+    await expect(adapter.prepareCall('routerai', slug)).rejects.toMatchObject({ code: 'MODEL_UNSUPPORTED', message: expect.stringContaining('Модель для картинок') })
+    expect(stub.seen).toHaveLength(0)
   })
 
   it('уровни рассуждения xhigh и max уходят в запрос как есть', async () => {

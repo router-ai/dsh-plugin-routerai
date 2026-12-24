@@ -14,4 +14,10 @@ export const SPEAK_TOOL = 'routerai_speak'
 export const MEDIA_FOLDER = 'routerai-media'
 
 /** Идентификатор маршрута в harness: так провайдер называется в пикере и конфигурации. */
+/** Почему рисующая модель не годится основной моделью чата и что с ней делать. */
+export function drawingModelAdvice(title: string): string {
+  return `Модель «${title}» создаёт картинки и в чате не отвечает текстом, поэтому основной моделью работать не может. `
+    + 'Выберите для чата текстовую модель, а эту укажите в Настройки → RouterAI → Дополнительно → «Модель для картинок» — и попросите агента нарисовать.'
+}
+
 export const ROUTE = 'routerai'
