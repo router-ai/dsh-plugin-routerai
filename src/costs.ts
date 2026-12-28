@@ -15,6 +15,8 @@ export interface SessionCost {
   /** Сумма по всем вызовам сессии, ₽. */
   total: number
   calls: number
+  /** Вызовы, стоимость которых заменена фактическими списаниями RouterAI. */
+  settled?: number
   /** Вызовы моделей без цены в каталоге — в сумму не вошли. */
   unpriced: number
   last: { model: string; rub: number } | null
@@ -84,6 +86,28 @@ export class CostBook {
     entry.tokens.output += tokens.outputTokens ?? 0
     const share = entry.perModel[model] ?? { calls: 0, rub: 0 }
     entry.perModel[model] = { calls: share.calls + 1, rub: share.rub + (rub ?? 0) }
+    this.close(sessionId, entry)
+  }
+
+  /**
+   * Заменить расчётную стоимость вызова фактической, когда RouterAI её сообщил.
+   * `estimate` — сумма, уже добавленная `addCall`, `actual` — `total_cost` генерации.
+   */
+  settle(sessionId: string, model: string, estimate: number | undefined, actual: number): void {
+    const entry = this.open(sessionId)
+    const previous = estimate ?? 0
+    const delta = actual - previous
+    if (delta !== 0) {
+      entry.total += delta
+      const share = entry.perModel[model] ?? { calls: 0, rub: 0 }
+      entry.perModel[model] = { calls: share.calls, rub: share.rub + delta }
+    }
+    // Вызов без цены в каталоге перестал быть «без цены»: RouterAI назвал фактическую сумму.
+    if (estimate === undefined && entry.unpriced > 0) entry.unpriced -= 1
+    if (entry.last !== null && entry.last.model === model && entry.last.rub === previous) {
+      entry.last = { ...entry.last, rub: actual }
+    }
+    entry.settled = (entry.settled ?? 0) + 1
     this.close(sessionId, entry)
   }
 

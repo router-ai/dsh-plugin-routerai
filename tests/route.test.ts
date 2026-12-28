@@ -30,6 +30,7 @@ async function setUp(reply: 'stream' | { status: number; message: string }) {
   const models = sampleCards().filter(card => isChatModel(card) || drawsInChat(card)).map(card => describeModel(card, apiBase))
   const route = new Map([['routerai', buildRoute(models, apiBase, credentialRef('ROUTERAI_API_KEY'))]])
   const spent: { model: string; tokens: CallTokens }[] = []
+  const billed: { model: string; id: string; tokens: CallTokens }[] = []
   const refused: MoneyProblem[] = []
   const blockedReason = (model: string) => {
     const card = sampleCards().find(item => item.slug === model)
@@ -40,6 +41,7 @@ async function setUp(reply: 'stream' | { status: number; message: string }) {
     offered: model => model !== 'deepseek/deepseek-v4.1-flash' && blockedReason(model) === undefined,
     blocked: blockedReason,
     spent: (call, tokens) => { spent.push({ model: call.model, tokens }) },
+    billed: (call, tokens, id) => { billed.push({ model: call.model, id, tokens }) },
     refused: (problem) => { refused.push(problem) },
   }
   const adapter = new RouterAiAdapter({
@@ -48,7 +50,7 @@ async function setUp(reply: 'stream' | { status: number; message: string }) {
     resolveApiKey: async () => KEY,
     prepareHeaders: (_request, headers) => { headers.set('X-Title', 'DeepSeek Harness'); return headers },
   }, observer)
-  return { adapter, stub, spent, refused }
+  return { adapter, stub, spent, billed, refused }
 }
 
 const call = (model: string, extra: object = {}) => ({
@@ -117,7 +119,7 @@ describe('маршрут routerai', () => {
   })
 
   it('отправляет запрос в диалекте RouterAI и отдаёт текст, а токены — наблюдателю', async () => {
-    const { adapter, stub, spent } = await setUp('stream')
+    const { adapter, stub, spent, billed } = await setUp('stream')
     const chunks = await collect(adapter.stream(call('anthropic/claude-sonnet-5.5', { reasoningEffort: 'high', sessionId: 'session-1' })))
 
     const sent = stub.seen.at(-1)!
@@ -130,6 +132,8 @@ describe('маршрут routerai', () => {
     expect(chunks.filter(chunk => chunk.type === 'text-delta').map(chunk => (chunk as { text: string }).text).join('')).toBe('Ответ RouterAI')
     expect(chunks.at(-1)).toMatchObject({ type: 'finish' })
     expect(spent).toEqual([{ model: 'anthropic/claude-sonnet-5.5', tokens: expect.objectContaining({ inputTokens: 20, cacheReadTokens: 10, outputTokens: 7 }) }])
+    // id генерации из успешного ответа даёт уточнить стоимость по /api/v1/generation.
+    expect(billed).toEqual([{ model: 'anthropic/claude-sonnet-5.5', id: 'gen-1', tokens: expect.objectContaining({ inputTokens: 20, cacheReadTokens: 10, outputTokens: 7 }) }])
   })
 
   it('наблюдает и за вызовом, подготовленным заранее', async () => {

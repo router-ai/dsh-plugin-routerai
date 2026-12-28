@@ -17,6 +17,11 @@ export interface RouteObserver {
   blocked(model: string): string | undefined
   /** Завершился вызов модели: сколько токенов он занял. */
   spent(call: GenerateOptions, tokens: CallTokens): void
+  /**
+   * RouterAI вернул id генерации: по нему доступна фактическая стоимость
+   * запроса (`/api/v1/generation`), и расчёт по каталогу можно уточнить.
+   */
+  billed?(call: GenerateOptions, tokens: CallTokens, generationId: string): void
   /** RouterAI отказал из-за денег. */
   refused(problem: MoneyProblem): void
 }
@@ -57,17 +62,24 @@ export class RouterAiAdapter extends PiAiAdapter {
   }
 
   private async* watch(options: GenerateOptions, source: AsyncIterable<StreamChunk>): AsyncGenerator<StreamChunk> {
+    let usage: CallTokens | undefined
     try {
       for await (const chunk of source) {
         if (chunk.type === 'usage') {
+          usage = chunk.usage
           this.observer.spent(options, chunk.usage)
-        } else if (chunk.type === 'finish' && chunk.reason.kind === 'error') {
-          const problem = describeProblem(chunk.reason.failure)
-          if (problem !== undefined) {
-            this.observer.refused(problem)
-            // Код QUOTA harness показывает как нехватку квоты, а не как сбой сети.
-            yield { ...chunk, reason: { kind: 'error', failure: { ...chunk.reason.failure, code: 'QUOTA', message: problem.text } } }
-            continue
+        } else if (chunk.type === 'finish') {
+          if (chunk.reason.kind === 'error') {
+            const problem = describeProblem(chunk.reason.failure)
+            if (problem !== undefined) {
+              this.observer.refused(problem)
+              // Код QUOTA harness показывает как нехватку квоты, а не как сбой сети.
+              yield { ...chunk, reason: { kind: 'error', failure: { ...chunk.reason.failure, code: 'QUOTA', message: problem.text } } }
+              continue
+            }
+          } else if (usage !== undefined) {
+            const id = generationIdOf(chunk)
+            if (id !== undefined) this.observer.billed?.(options, usage, id)
           }
         }
         yield chunk
@@ -81,4 +93,14 @@ export class RouterAiAdapter extends PiAiAdapter {
       throw new LlmError(problem.text, 'QUOTA', { cause: error })
     }
   }
+}
+
+/** Id генерации RouterAI из метаданных успешного ответа pi-ai. */
+function generationIdOf(chunk: Extract<StreamChunk, { type: 'finish' }>): string | undefined {
+  const response = (chunk.replayState as { response?: unknown } | undefined)?.response as
+    | { kind?: unknown; responseId?: unknown }
+    | undefined
+  return response?.kind === 'pi-ai' && typeof response.responseId === 'string' && response.responseId !== ''
+    ? response.responseId
+    : undefined
 }

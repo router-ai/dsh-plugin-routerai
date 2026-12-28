@@ -269,7 +269,7 @@ export function wrapPcm(pcm: Uint8Array, rate: number): Uint8Array {
 const PCM_ONLY = /^(google\/.*-tts|heygen\/)/
 
 /** Стоимость синтеза RouterAI сообщает отдельно — по идентификатору генерации из заголовка ответа. */
-async function generationCost(apiBase: string, apiKey: string, generationId: string, signal: AbortSignal): Promise<number | undefined> {
+export async function generationCost(apiBase: string, apiKey: string, generationId: string, signal: AbortSignal): Promise<number | undefined> {
   for (let attempt = 0; attempt < 4; attempt += 1) {
     try {
       const reply = await exchange(`${apiBase}/generation?id=${encodeURIComponent(generationId)}`, apiKey, undefined, signal, 10_000)

@@ -39,6 +39,8 @@ export function SessionCost({ t, remote, sessionId }: { t: Translate; remote: Re
 
   if (cost === null || cost.calls === 0) return null
   const models = Object.entries(cost.perModel).sort(([, a], [, b]) => b.rub - a.rub)
+  const settled = cost.settled ?? 0
+  const note = settled >= cost.calls ? 'costNoteExact' : settled > 0 ? 'costNoteMixed' : 'costNote'
 
   return (
     <span className="rai-cost" ref={anchor} data-routerai="session-cost">
@@ -63,7 +65,7 @@ export function SessionCost({ t, remote, sessionId }: { t: Translate; remote: Re
             </ul>
           ) : null}
           {cost.unpriced > 0 ? <span className="rai-caution">{t('costUnpriced', { count: cost.unpriced })}</span> : null}
-          <span className="rai-faint">{t('costNote')}</span>
+          <span className="rai-faint">{t(note)}</span>
         </div>
       ) : null}
     </span>

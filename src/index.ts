@@ -35,10 +35,11 @@ import { tidyApiKey } from './account.ts'
 import { RouterAiAdapter } from './adapter.ts'
 import { Bridge } from './bridge.ts'
 import { drawsInChat, isChatModel, ModelCatalog } from './catalog.ts'
-import { CostBook } from './costs.ts'
+import { CostBook, priceCall } from './costs.ts'
 import { registerDrawTool } from './draw.ts'
 import { registerFilmTool } from './film.ts'
 import { API_BASE, drawingModelAdvice, KEYS_PAGE, ROUTE } from './links.ts'
+import { generationCost } from './media.ts'
 import { pricePair, windowLabel } from './money.ts'
 import { PreferenceStore } from './preferences.ts'
 import { buildRoute, describeModel, describeUnknownModel, isolatedAuth } from './provider.ts'
@@ -228,6 +229,19 @@ export function apply(ctx: Context, config: Config): void {
     spent: (call, tokens) => {
       bridge.noteSuccess()
       if (call.sessionId !== undefined) costs.addCall(String(call.sessionId), call.model, catalog.find(call.model), tokens)
+    },
+    billed: (call, tokens, generationId) => {
+      if (call.sessionId === undefined) return
+      const sessionId = String(call.sessionId)
+      const estimate = priceCall(catalog.find(call.model), tokens)
+      void readKey().then(async (key) => {
+        if (key === undefined) return
+        const actual = await generationCost(apiBase, key, generationId, AbortSignal.timeout(20_000))
+        // Не получилось узнать фактическую сумму — остаётся оценка по каталогу.
+        if (actual !== undefined) costs.settle(sessionId, call.model, estimate, actual)
+      }).catch((error: unknown) => {
+        ctx.logger.warn('[routerai] не удалось узнать фактическую стоимость вызова: %s', String(error))
+      })
     },
     refused: problem => bridge.noteProblem(problem),
   })

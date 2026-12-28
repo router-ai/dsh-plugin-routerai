@@ -93,6 +93,31 @@ describe('стоимость сессий', () => {
     expect(cost?.perModel['bytedance-seed/seedream-5-5']).toEqual({ calls: 1, rub: 2.16 })
   })
 
+  it('заменяет оценку по каталогу фактической стоимостью RouterAI', async () => {
+    const book = new CostBook(`${await scratchDir()}/costs.json`)
+    book.addCall('s1', 'anthropic/claude-sonnet-5.5', sonnet, { inputTokens: 1000, outputTokens: 100 })
+    const tokens = { inputTokens: 1000, outputTokens: 100 }
+    const estimate = priceCall(sonnet, tokens)!
+    const actual = estimate / 2
+    book.settle('s1', 'anthropic/claude-sonnet-5.5', estimate, actual)
+    const cost = book.of('s1')
+    expect(cost?.total).toBeCloseTo(actual, 8)
+    expect(cost?.settled).toBe(1)
+    expect(cost?.perModel['anthropic/claude-sonnet-5.5']).toEqual({ calls: 1, rub: actual })
+    expect(cost?.last).toEqual({ model: 'anthropic/claude-sonnet-5.5', rub: actual })
+    expect(cost?.unpriced).toBe(0)
+  })
+
+  it('вызов без цены в каталоге получает фактическую сумму и перестаёт считаться unpriced', async () => {
+    const book = new CostBook(`${await scratchDir()}/costs.json`)
+    book.addCall('s1', 'unknown/model', undefined, { inputTokens: 10 })
+    book.settle('s1', 'unknown/model', undefined, 0.5)
+    const cost = book.of('s1')
+    expect(cost?.total).toBeCloseTo(0.5, 8)
+    expect(cost?.unpriced).toBe(0)
+    expect(cost?.perModel['unknown/model']).toEqual({ calls: 1, rub: 0.5 })
+  })
+
   it('сохраняется на диск и поднимается обратно', async () => {
     const path = `${await scratchDir()}/costs.json`
     const book = new CostBook(path)

@@ -125,6 +125,8 @@ const russian = {
   costOutput: 'Выход, токены',
   costUnpriced: 'Запросов без цены в каталоге: {count}',
   costNote: 'Расчёт по числу токенов и ценам каталога. Точные списания — в кабинете RouterAI.',
+  costNoteExact: 'Стоимость по фактическим списаниям RouterAI.',
+  costNoteMixed: 'Часть вызовов — по фактическим списаниям RouterAI, остальные — расчёт по ценам каталога.',
 
   problem_no_funds: 'На балансе RouterAI закончились деньги',
   problem_key_cap: 'Ключ RouterAI исчерпал лимит расходов',
@@ -264,6 +266,8 @@ const english: Record<TextKey, string> = {
   costOutput: 'Output tokens',
   costUnpriced: 'Requests with no catalog price: {count}',
   costNote: 'Calculated from token counts and catalog prices. Exact charges are in the RouterAI dashboard.',
+  costNoteExact: 'Costs from actual RouterAI charges.',
+  costNoteMixed: 'Partly from actual RouterAI charges, otherwise calculated from catalog prices.',
 
   problem_no_funds: 'The RouterAI balance has run out',
   problem_key_cap: 'The RouterAI key has reached its spending limit',
